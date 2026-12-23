@@ -1,0 +1,4 @@
+.DS_Store
+node_modules/
+# Built by build.sh and published under Releases
+main-character-mode.zip

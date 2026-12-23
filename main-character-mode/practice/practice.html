@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Practice room | Main Character Mode</title>
+<link rel="icon" href="../icons/32.png">
+<link rel="stylesheet" href="practice.css">
+</head>
+<body>
+<header>
+  <h1>Main Character Mode</h1>
+  <p id="score" role="status">0 of 8 gestures landed</p>
+</header>
+<main>
+  <section class="stage" aria-label="Your camera">
+    <div class="screen">
+      <video id="video" autoplay muted playsinline></video>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+      <div id="intro" class="cover">
+        <h2>Practice room</h2>
+        <p>Learn the eight gestures here, where nobody is watching. Your video never leaves this browser.</p>
+        <button id="start" class="big">Turn on camera</button>
+        <p id="problem" role="alert"></p>
+      </div>
+      <div id="count" class="cover dark" hidden><strong id="num"></strong><p id="countText"></p><button id="cancel">Cancel</button></div>
+      <div id="charge" hidden><span id="chargeName"></span><i><b id="chargeBar"></b></i></div>
+    </div>
+    <div class="bar">
+      <p id="say" role="status">Turn on your camera to begin.</p>
+      <div class="actions">
+        <button id="capture" class="big" disabled>Save empty background</button>
+        <button id="force" hidden>The room is empty, save it</button>
+        <button id="reset" hidden>Come back now</button>
+      </div>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="gestures" checked> Hand gestures</label>
+      <label><input type="checkbox" id="skeleton" checked> Show tracking dots (only here)</label>
+      <label>Come back <select id="auto"><option value="0">when I say</option><option value="5">after 5s</option><option value="10">after 10s</option><option value="20">after 20s</option></select></label>
+    </div>
+    <details>
+      <summary>Shortcuts and calls</summary>
+      <dl>
+        <div><dt><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>1</kbd> to <kbd>8</kbd></dt><dd>Use a power. Use any power again to come back.</dd></div>
+        <div><dt><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>0</kbd></dt><dd>Come back instantly</dd></div>
+        <div><dt><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>B</kbd></dt><dd>Save the empty background</dd></div>
+        <div><dt><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>G</kbd></dt><dd>Gestures on or off</dd></div>
+        <div><dt><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>P</kbd></dt><dd>Open the panel in a call</dd></div>
+      </dl>
+      <p>On a Mac, Alt is the Option key. In a call, the yellow star button appears when your camera turns on. Save your background there too: each call starts fresh. Zoom works when you join from the browser, not the Zoom desktop app.</p>
+    </details>
+  </section>
+  <ol id="cards" aria-label="Powers"></ol>
+</main>
+<script src="../shared/powers.js"></script>
+<script src="../shared/gestures.js"></script>
+<script src="../shared/art.js"></script>
+<script src="../engine/mesh.js"></script>
+<script src="../engine/shaders.js"></script>
+<script src="../engine/renderer.js"></script>
+<script src="../engine/engine.js"></script>
+<script src="practice.js"></script>
+</body>
+</html>

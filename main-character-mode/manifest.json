@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "Main Character Mode",
+  "version": "1.0.0",
+  "description": "Eight hand-gesture superpowers for your webcam in Google Meet and Zoom web calls. Runs entirely in your browser.",
+  "minimum_chrome_version": "116",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_title": "Open the practice room" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["https://meet.google.com/*", "https://*.zoom.us/*"],
+      "js": [
+        "shared/powers.js", "shared/gestures.js",
+        "engine/mesh.js", "engine/shaders.js", "engine/renderer.js", "engine/engine.js",
+        "content/camera-hook.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    },
+    {
+      "matches": ["https://meet.google.com/*", "https://*.zoom.us/*"],
+      "js": ["content/powers.gen.js", "shared/art.js", "content/panel.js", "content/bridge.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["tracker/tracker.html"],
+      "matches": ["https://meet.google.com/*", "https://*.zoom.us/*"]
+    }
+  ],
+  "cross_origin_embedder_policy": { "value": "require-corp" },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-src 'self'; worker-src 'self'"
+  }
+}
