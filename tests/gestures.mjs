@@ -32,6 +32,15 @@ run('pointing back and forth',[],{n:70,f:t=>[hand(UP.point,1.35+.15*Math.sin(t*6
 run('fists far apart',[],hold(hand(UP.fist,.3,.86,.12),hand(UP.fist,1.5,.86,.12)));
 run('claws for 0.2s only',[],{n:30,f:t=>t<.2?[hand(UP.three,1.35,.7,.14)]:[]});
 run('held 3s fires once',['claws'],{n:90,f:()=>[hand(UP.three,1.35,.7,.14)]});
+// Real tracking is patchy: hands hide the face, touching fists merge into one, frames drop.
+function patchy(name,want,hs,{hideFace=0,loseHand=0}={}){let ok=0;const n=60;for(let k=0;k<n;k++){const g=new M.GestureReader();let t=10,got=[];for(let i=0;i<10;i++)g.update({hands:[],face:F,aspect:A,t:t+=.04});
+ for(let i=0;i<110;i++){let h=[...hs];if(loseHand&&(i*7+k)%10<loseHand*10)h=h.slice(0,1);if((i*3+k)%11===0)h=[];const r=g.update({hands:h,handed:h.map((_,j)=>j?'Left':'Right'),face:(i*3+k)%10<hideFace*10?null:F,aspect:A,t:t+=.04});if(r.fire)got.push(r.fire.id)}if(got.join()===want)ok++}
+ const good=ok===n;console.log(good?'PASS':'FAIL',name,`-> once in ${ok}/${n}`);if(!good)process.exitCode=1}
+patchy('optic with the face mostly hidden','optic',[hand(UP.v,1.22,.62,.13,-35)],{hideFace:.7});
+patchy('telepath with the face mostly hidden','telepath',[hand(UP.point,1.18,.50,.12,-52)],{hideFace:.7});
+patchy('mask with one fist often lost','mask',[hand(UP.fist,.8,.86,.12),hand(UP.fist,1.0,.86,.12,0,-1)],{hideFace:.4,loseHand:.5});
+patchy('bifrost with dropped frames','bifrost',[hand(UP.fist,1.3,.28,.12)],{hideFace:.3});
+patchy('rings with one palm sometimes lost','rings',[hand(UP.palm,.4,.8,.14),hand(UP.palm,1.4,.8,.14,0,-1)],{loseHand:.3});
 // A half-made snap must not leave the charging ring lit after the hand leaves the frame.
 {const g=new M.GestureReader();let t=10,h;const step=hands=>{t+=1/30;h=g.update({hands,handed:hands.map(()=>'Right'),face:F,aspect:A,t}).hint};step([]);
  for(let i=0;i<15;i++)step([hand({up:['index'],snap:'ready'},1.3,.7,.14)]);const lit=h?.id;for(let i=0;i<15;i++)step([]);

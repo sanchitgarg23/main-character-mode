@@ -21,7 +21,9 @@
       h.down[name] = cos < 0.35 || reach < 1.0;
     }
     h.up.thumb = d3(p[4], p[17]) > d3(p[2], p[17]) * 1.12;
-    h.fist = h.down.index && h.down.middle && h.down.ring && h.down.pinky;
+    // A fist seen at an angle often has one finger misread, so three clear curls and no raised finger is enough.
+    const curled = Object.values(h.down).filter(Boolean).length;
+    h.fist = curled >= 3 && !h.up.index && !h.up.middle && !h.up.ring && !h.up.pinky;
     h.open = h.up.index && h.up.middle && h.up.ring && h.up.pinky && p[12].y < p[0].y;
     return h;
   }
@@ -57,7 +59,7 @@
         const eyeGap = Math.min(...face.eyes.map((e) => dist(mid(p[8], p[12]), e))) / face.width;
         if (up.middle && spread > 0.38 && eyeGap < 0.8) return { id: 'optic', at: [mid(p[8], p[12])] };
         const temple = Math.min(...face.temples.map((t) => dist(p[8], t))) / face.width;
-        if (temple < 0.3 && (down.middle || spread < 0.3)) return { id: 'telepath', at: [p[8]] };
+        if (temple < 0.4 && (down.middle || spread < 0.3)) return { id: 'telepath', at: [p[8]] };
       }
       if (face && h.fist && p[9].y < face.top.y + face.height * 0.1 && p[0].y < face.chin.y) {
         return { id: 'bifrost', at: [h.palm] };
@@ -129,19 +131,40 @@
   MCM.GestureReader = class {
     constructor() { this.reset(); this.lockUntil = 0; }
     reset() {
-      this.pose = null; this.held = 0; this.last = 0; this.mustRelease = false;
+      this.pose = null; this.held = 0; this.last = 0; this.poseAt = 0; this.face = null; this.recent = [null, null]; this.shownAt = -1; this.mustRelease = false;
       this.circle = new CircleDetector(); this.snaps = [new SnapDetector(), new SnapDetector()];
     }
     lock(t, seconds) { this.lockUntil = Math.max(this.lockUntil, t + seconds); this.circle.reset(); this.snaps.forEach((s) => s.reset()); this.held = 0; this.mustRelease = true; }
 
+    // Tracking is patchy exactly when these gestures happen: a hand by your eyes hides your face, and two
+    // touching fists are often seen as one. So remember the face for 1.5s and each hand for 0.3s.
+    #steady(H, handed, F, t) {
+      if (F) this.face = { F, t };
+      const face = F || (this.face && t - this.face.t < 1.5 ? this.face.F : null);
+      const seen = [false, false];
+      H.forEach((h, i) => {
+        let slot = handed[i] === 'Left' ? 0 : handed[i] === 'Right' ? 1 : i;
+        if (seen[slot]) slot = 1 - slot;
+        seen[slot] = true; this.recent[slot] = { h, t };
+      });
+      const all = [...H];
+      this.recent.forEach((m, slot) => {
+        if (seen[slot] || !m || t - m.t > 0.3) return;
+        if (all.every((h) => dist(h.palm, m.h.palm) > h.size * 0.8)) all.push(m.h); // not the same hand relabelled
+      });
+      return { face, hands: all.slice(0, 2) };
+    }
+
     update({ hands, handed = [], face, aspect, t }) {
       const dt = Math.min(0.2, Math.max(0, t - this.last)); this.last = t;
-      const H = hands.map((lm) => readHand(lm, aspect)), F = readFace(face, aspect);
+      const H = hands.map((lm) => readHand(lm, aspect)), steady = this.#steady(H, handed, readFace(face, aspect), t);
       const norm = (q) => ({ x: q.x / aspect, y: q.y });
-      const pose = heldPose(H, F);
+      const shown = heldPose(steady.hands, steady.face), pose = H.length ? shown : null; // memory bridges gaps, it never adds hold time
+      if (shown) this.shownAt = t;
       if (t < this.lockUntil) return { fire: null, hint: null };
 
-      if (this.mustRelease) { if (!pose) this.mustRelease = false; else return { fire: null, hint: null }; }
+      // After firing, the pose must really be dropped. One missed frame must not fire it a second time.
+      if (this.mustRelease) { if (t - this.shownAt > 0.3) this.mustRelease = false; else return { fire: null, hint: null }; }
 
       // Snap. Tracked per physical hand so both hands can't be mixed up.
       this.snaps.forEach((s) => s.expire(t));
@@ -150,9 +173,9 @@
         if (this.snaps[slot].push(H[i], t)) return this.#fire('snap', t, [norm(H[i].p[12])]);
       }
 
-      // Held poses fill up over their hold time and drain twice as fast when dropped.
-      if (pose && (!this.pose || this.pose === pose.id)) { this.pose = pose.id; this.held += dt; }
-      else { this.held -= dt * 2; if (this.held <= 0) { this.held = 0; this.pose = pose ? pose.id : null; } }
+      // Held poses fill up over their hold time, pause through a brief flicker, then drain twice as fast.
+      if (pose && (!this.pose || this.pose === pose.id)) { this.pose = pose.id; this.poseAt = t; this.held += dt; }
+      else if (!this.pose || t - this.poseAt > 0.2) { this.held -= dt * 2; if (this.held <= 0) { this.held = 0; this.pose = pose ? pose.id : null; } }
       if (this.pose) {
         const need = MCM.powerById[this.pose].hold;
         if (pose && pose.id === this.pose && this.held >= need) return this.#fire(this.pose, t, pose.at.map(norm));

@@ -27,7 +27,10 @@
           if (done) break;
           let out = frame;
           try { out = await this.engine.process(this, frame); }
-          catch (e) { this.renderer = null; this.engine.fail(e); }
+          catch (e) {
+            if (this.ended) { frame.close(); break; } // camera was turned off mid-frame: not a failure, stay vanished
+            this.renderer = null; this.engine.fail(e);
+          }
           await this.writer.write(out); // the writer closes the frame
           if (++this.frames === 1) this.onFirst();
         }
@@ -55,7 +58,7 @@
       this.openTracker = openTracker; this.listeners = new Set(); this.pipelines = [];
       this.settings = { gestures: true, autoReturn: 0 };
       this.phase = 'idle'; this.power = null; this.phaseStart = 0; this.seed = 1;
-      this.tracker = 'off'; this.pending = null; this.trackId = 0; this.lastTracked = 0; this.idleCount = 0;
+      this.tracker = 'off'; this.pending = null; this.trackId = 0; this.missed = 0; this.lastTracked = 0; this.idleCount = 0;
       this.reader = new MCM.GestureReader(); this.hint = null; this.trail = [];
       this.plate = null; this.plateVersion = 0; this.stale = false; this.capture = null; this.notice = null;
       this.gain = [1, 1, 1]; this.lastMeasure = 0;
@@ -125,6 +128,7 @@
     async #startTracker() {
       if (this.tracker !== 'off') return;
       this.tracker = 'loading'; this.emit();
+      setTimeout(() => { if (this.tracker === 'loading') this.#lost('Hand tracking did not load. Reload this tab, and check the extension at chrome://extensions.'); }, 40000);
       try {
         const port = await this.openTracker();
         port.onmessage = ({ data }) => {
@@ -135,6 +139,8 @@
         this.port = port;
       } catch (e) { this.tracker = 'failed'; console.error('[Main Character Mode]', e); this.#say('Hand tracking could not start. Shortcuts still work.', 'error'); }
     }
+
+    #lost(text) { this.tracker = 'failed'; this.hint = null; this.trail = []; this.#say(text, 'error'); }
 
     async #send(frame, seg, release = () => {}) {
       this.lastTracked = now();
@@ -148,6 +154,8 @@
     }
 
     #onTracked(r) {
+      this.missed = 0;
+      if (this.tracker === 'failed') { this.tracker = 'ready'; this.notice = null; this.emit(); }
       if (r.error && !this.trackError) { this.trackError = r.error; console.error('[Main Character Mode] tracking:', r.error); }
       this.tracked = { hands: r.hands, face: r.face, mask: r.mask ? r : this.tracked.mask, ms: r.ms };
       this.trackedAt = now();
@@ -278,7 +286,10 @@
     }
 
     #maybeTrack(frame, seg) {
-      if (this.pending && now() - this.lastTracked > 3) this.pending = null; // never let one lost reply stop tracking
+      if (this.pending && now() - this.lastTracked > 3) { // never let one lost reply stop tracking
+        this.pending = null;
+        if (++this.missed >= 2 && this.tracker === 'ready') this.#lost('Hand tracking stopped. Reload this tab to get gestures back. Shortcuts still work.');
+      }
       if (this.tracker !== 'ready' || this.pending || now() - this.lastTracked < IDLE_TRACK_GAP) return;
       if (!seg && !this.settings.gestures && !this.onTracked) return;
       const copy = frame.clone();
